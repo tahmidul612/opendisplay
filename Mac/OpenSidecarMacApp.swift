@@ -281,6 +281,13 @@ final class SenderController: ObservableObject {
     // action to confirm, not auto-grab.
     private var wifiAutoConnectArmed = false
     private let wifiAutoConnectDeadline = Date().addingTimeInterval(12)
+    // `-wifiAutoConnectAlways YES`: for a receiver only this Mac uses, keep
+    // the launch window open for good — a remembered WiFi receiver is
+    // dialed whenever it is visible and has no session (it restarted, the
+    // Mac woke, the network came back). Disconnecting by hand still forgets
+    // it (wifiRemembered), so it stays off until connected again.
+    private let wifiAutoConnectAlways = UserDefaults.standard.bool(forKey: "wifiAutoConnectAlways")
+    private var wifiAutoConnectTimer: Timer?
     // Services whose Bonjour record is currently seen over the direct
     // host-to-host cable. Plugging that cable in is a deliberate act, so a
     // record newly gaining such an interface connects like a cabled iPhone
@@ -317,6 +324,13 @@ final class SenderController: ObservableObject {
             try? await Task.sleep(for: .seconds(2))
             self.wifiAutoConnectArmed = true
             self.autoConnect()
+            // Browse updates come only when a record changes; a dial that
+            // failed while the record stayed put needs a retry of its own.
+            if self.wifiAutoConnectAlways {
+                self.wifiAutoConnectTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+                    Task { @MainActor in self?.autoConnect() }
+                }
+            }
         }
     }
 
@@ -473,7 +487,7 @@ final class SenderController: ObservableObject {
                 connect(to: .usb(udid: device.udid))
             }
         }
-        guard wifiAutoConnectArmed, Date() < wifiAutoConnectDeadline else { return }
+        guard wifiAutoConnectArmed, wifiAutoConnectAlways || Date() < wifiAutoConnectDeadline else { return }
         for result in discovered {
             let target = ConnectionTarget.wifi(result)
             if wifiRemembered.contains(target.sessionID),
