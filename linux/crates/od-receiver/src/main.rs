@@ -73,6 +73,11 @@ struct Args {
     /// Do not bind UDP port+1 for the cursor side channel (§6.3).
     #[arg(long)]
     no_cursor_udp: bool,
+    /// `gtk`: keep the local cursor visible over the picture and send no
+    /// pointer input back (for a sender driven by another tool, such as a
+    /// software KVM, or in Mirror mode, where the sender ignores it).
+    #[arg(long)]
+    no_pointer_input: bool,
     #[arg(long, default_value_t = 5.0)]
     stats_every: f64,
 }
@@ -359,6 +364,7 @@ fn gtk_main(a: Args) -> Result<()> {
     let options = WindowOptions {
         monitor: output,
         windowed: a.windowed,
+        pointer_input: !a.no_pointer_input,
     };
     let worker = {
         let tx = tx.clone();

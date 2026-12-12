@@ -353,6 +353,8 @@ pub struct WindowOptions {
     /// Monitor connector to fullscreen on.
     pub monitor: Option<String>,
     pub windowed: bool,
+    /// Hide the local cursor over the picture and send pointer input back.
+    pub pointer_input: bool,
 }
 
 /// Build the window around `sink`'s paintable and run GTK until [`quit`].
@@ -375,9 +377,11 @@ pub fn run(
         picture.set_content_fit(gtk::ContentFit::Contain);
         picture.set_hexpand(true);
         picture.set_vexpand(true);
-        // The sender's cursor is drawn below; the local one would sit on top.
-        picture.set_cursor_from_name(Some("none"));
-        attach_input(&picture, input.clone());
+        if opts.pointer_input {
+            // The sender's cursor is drawn below; the local one would sit on top.
+            picture.set_cursor_from_name(Some("none"));
+            attach_input(&picture, input.clone());
+        }
 
         let fixed = gtk::Fixed::new();
         fixed.set_can_target(false);
