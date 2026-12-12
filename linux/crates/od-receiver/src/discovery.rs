@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use anyhow::{Context, Result};
-use mdns_sd::{ServiceDaemon, ServiceInfo};
+use mdns_sd::{IfKind, ServiceDaemon, ServiceInfo};
 use opendisplay_proto::{SERVICE_TYPE, version};
 use tracing::info;
 
@@ -15,8 +15,25 @@ pub struct Advertisement {
 
 impl Advertisement {
     /// `instance` is the user-visible, display-only name; `id` MUST equal `hello.id`.
-    pub fn start(instance: &str, host: &str, port: u16, id: &str) -> Result<Advertisement> {
+    /// `interfaces`, when not empty, limits the responder to those interfaces.
+    pub fn start(
+        instance: &str,
+        host: &str,
+        port: u16,
+        id: &str,
+        interfaces: &[String],
+    ) -> Result<Advertisement> {
         let daemon = ServiceDaemon::new().context("starting mDNS responder")?;
+        if !interfaces.is_empty() {
+            daemon
+                .disable_interface(IfKind::All)
+                .context("disabling mDNS interfaces")?;
+            let only: Vec<IfKind> = interfaces.iter().map(|n| IfKind::Name(n.clone())).collect();
+            daemon
+                .enable_interface(only)
+                .context("enabling mDNS interfaces")?;
+            info!("mDNS limited to {}", interfaces.join(", "));
+        }
         let ty = format!("{SERVICE_TYPE}.local.");
         let mut txt = HashMap::new();
         txt.insert("id".to_string(), id.to_string());

@@ -59,6 +59,17 @@ struct Args {
     /// Do not advertise via mDNS.
     #[arg(long)]
     no_mdns: bool,
+    /// Advertise via mDNS only on this network interface (repeatable), e.g.
+    /// `--mdns-interface eth0`. Default: every interface, which also announces
+    /// container, VM and VLAN-shim addresses senders may not reach directly.
+    #[arg(long = "mdns-interface", value_name = "IFACE")]
+    mdns_interfaces: Vec<String>,
+    /// mDNS host name the advertisement points at (without `.local`).
+    /// Default: the hostname, which clashes with avahi-daemon's own record for
+    /// it and gets the service renamed (`Host (2)` on the sender); a name of
+    /// its own, e.g. `myhost-opendisplay`, avoids that.
+    #[arg(long, value_name = "NAME")]
+    mdns_host: Option<String>,
     /// Do not bind UDP port+1 for the cursor side channel (§6.3).
     #[arg(long)]
     no_cursor_udp: bool,
@@ -206,9 +217,10 @@ async fn serve(
     } else {
         match discovery::Advertisement::start(
             a.name.as_deref().unwrap_or(&host),
-            &host,
+            a.mdns_host.as_deref().unwrap_or(&host),
             port,
             install_id,
+            &a.mdns_interfaces,
         ) {
             Ok(ad) => Some(ad),
             Err(e) => {
