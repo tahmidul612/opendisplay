@@ -1593,7 +1593,11 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
         Task { await status("Capture stopped: \(error.localizedDescription)") }
         // E.g. display sleep can tear the virtual display down underneath the
         // stream — rebuild instead of sitting dead until an app restart.
-        guard !stopped, mode == .extend else { return }
+        // Mirror too: the built-in display going dark ends its capture with
+        // -3815 ("Failed to find any displays"), and without recovery the
+        // receiver keeps the last frame after unlock. reconfigure() and the
+        // recovery round both handle Mirror (no virtual display → rebuild).
+        guard !stopped else { return }
         invalidateCapturePipeline()
         self.stream = nil
         scheduleCaptureRecovery()
